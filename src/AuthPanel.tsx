@@ -1,0 +1,12 @@
+import { type FormEvent, useEffect, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { supabase } from './supabase';
+
+export default function AuthPanel(){
+ const [session,setSession]=useState<Session|null>(null); const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [name,setName]=useState(''); const [busy,setBusy]=useState(false); const [message,setMessage]=useState('');
+ useEffect(()=>{ if(!supabase)return; supabase.auth.getSession().then(({data})=>setSession(data.session)); const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s)); return ()=>subscription.unsubscribe(); },[]);
+ async function submit(e:FormEvent){e.preventDefault(); if(!supabase){setMessage('Supabase সেটআপ করা হয়নি। .env.local-এ URL এবং anon key যোগ করো।');return;} setBusy(true);setMessage(''); try { const {error}=await supabase.auth.signUp({email,password,options:{data:{display_name:name}}}); if(error)throw error; setMessage('অ্যাকাউন্ট তৈরি হলে ইমেইল ভেরিফিকেশন লিংক চেক করো।'); } catch(err){setMessage(err instanceof Error?err.message:'কিছু সমস্যা হয়েছে।')} finally{setBusy(false)} }
+ async function login(){if(!supabase)return setMessage('আগে Supabase configure করো।');setBusy(true);const {error}=await supabase.auth.signInWithPassword({email,password});setMessage(error?error.message:'লগইন সফল।');setBusy(false)}
+ async function logout(){await supabase?.auth.signOut();setMessage('লগআউট হয়েছে।')}
+ return <section id="account" className="authbox"><div><label>YOUR ACCOUNT</label><h2>{session?'Welcome back':'Create your account'}</h2><p>{session?`Signed in as ${session.user.email}`:'Email/password authentication through Supabase. Phone OTP can be enabled later with a verified SMS provider.'}</p></div>{session?<button className="primary" onClick={logout}>Sign out</button>:<form onSubmit={submit} className="authform"><input value={name} onChange={e=>setName(e.target.value)} placeholder="Your name" autoComplete="name"/><input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email address" autoComplete="email"/><input type="password" required minLength={8} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Password (min 8 characters)" autoComplete="new-password"/><div className="authactions"><button className="primary" disabled={busy}>Create account</button><button type="button" onClick={login} disabled={busy}>Sign in</button></div></form>}{message&&<p role="status">{message}</p>}</section>
+}
